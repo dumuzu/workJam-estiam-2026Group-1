@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>U-CHECK — Family Health Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600&family=Playfair+Display:ital@1&display=swap" rel="stylesheet" />
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.462.0/dist/umd/lucide.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: 'DM Sans', system-ui, sans-serif;
+        background: #d4c5a9;
+        min-height: 100vh;
+      }
+
+      .screen-scroll {
+        overflow-y: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .screen-scroll::-webkit-scrollbar {
+        display: none;
+      }
+
+      @keyframes water-fill {
+        from {
+          transform: translateY(105%);
+        }
+        to {
+          transform: translateY(0%);
+        }
+      }
+      @keyframes pulse-glow {
+        0%,
+        100% {
+          opacity: 0.5;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.18);
+        }
+      }
+      @keyframes float-up {
+        from {
+          transform: translateY(10px);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+      @keyframes bubble-rise {
+        0% {
+          transform: translateY(0) scale(1);
+          opacity: 0.7;
+        }
+        100% {
+          transform: translateY(-28px) scale(0.4);
+          opacity: 0;
+        }
+      }
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes dot-pulse {
+        0%   { transform: scale(1);    opacity: 0.45; }
+        25%  { transform: scale(1.08); opacity: 0.65; }
+        55%  { transform: scale(1.16); opacity: 1;    }
+        80%  { transform: scale(1.06); opacity: 0.6;  }
+        100% { transform: scale(1);    opacity: 0.45; }
+      }
+
+      .animate-float-up {
+        animation: float-up 0.45s ease-out both;
+      }
+      .animate-water-fill {
+        animation: water-fill 1.5s cubic-bezier(0.34, 1.1, 0.64, 1) forwards;
+      }
+      .animate-fade-in {
+        animation: fade-in 0.3s ease-out both;
+      }
+      .bubble1 {
+        animation: bubble-rise 2s ease-out 0.8s infinite;
+      }
+      .bubble2 {
+        animation: bubble-rise 2.2s ease-out 1.3s infinite;
+      }
+      .bubble3 {
+        animation: bubble-rise 1.8s ease-out 1.7s infinite;
+      }
+      .dot-pulse {
+        animation: dot-pulse 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+      }
+
+      @keyframes notion-pop {
+        0% {
+          opacity: 0;
+          transform: translateX(-50%) scale(0.4) translateY(4px);
+        }
+        35% {
+          opacity: 1;
+          transform: translateX(-50%) scale(1.15) translateY(0px);
+        }
+        65% {
+          opacity: 1;
+          transform: translateX(-50%) scale(1) translateY(-8px);
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-50%) scale(0.7) translateY(-18px);
+        }
+      }
+      .notion-pop {
+        animation: notion-pop 1.3s ease-out forwards;
+      }
+
+      @keyframes person-switch {
+        0%   { transform: scale(1);    }
+        40%  { transform: scale(1.14); }
+        100% { transform: scale(1);    }
+      }
+      .person-switch {
+        animation: person-switch 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useRef, useCallback } = React
+
+      /* ─────────────────────────────────────────────
+   CONSTANTS
+───────────────────────────────────────────── */
+      const C = {
+        parchment: '#FAF7F2',
+        sage: '#7B9E87',
+        sageMuted: '#EEF3F0',
+        sageDark: '#5C8068',
+        sand: '#E8D5B0',
+        sandMuted: '#F7F0E3',
+        terracotta: '#C96A52',
+        terracottaMuted: '#F5EAE7',
+        ochre: '#D4A558',
+        ochreMuted: '#FAF3E6',
+        charcoal: '#2C2416',
+        charcoal60: '#7A6E60',
+        charcoal30: '#C4BCAF'
+      }
+
+      const DEMO = {
+        user: { name: 'Alex', initials: 'AX' },
+        vitality: { score: 72 },
+        hydration: { fill: 0.65 },
+        family: [
+          { name: 'Mom', initials: 'MO', status: 'attention' },
+          { name: 'Dad', initials: 'DA', status: 'optimal' }
+        ],
+        biomarkers: [
+          { key: 'glucose', label: 'Glucose', icon: 'Activity', value: '5.2', unit: 'mmol/L', range: '3.9–6.1', status: 'normal', related: 'Energy Metabolism', tip: 'Carbohydrate intake is balanced. Keep up steady meals to maintain stable energy levels.' },
+          { key: 'protein', label: 'Protein', icon: 'Zap', value: 'Trace', unit: '', range: 'Negative', status: 'caution', related: 'Kidney Health', tip: 'Small trace detected. Stay well-hydrated and avoid excessive high-intensity exercise today.' },
+          { key: 'ph', label: 'pH', icon: 'FlaskConical', value: '6.0', unit: '', range: '4.6–8.0', status: 'normal', related: 'Acid-Base Balance', tip: 'Slightly acidic but within normal range. Alkaline-rich foods like vegetables and fruits can help balance.' },
+          { key: 'ketones', label: 'Ketones', icon: 'Flame', value: 'Neg', unit: '', range: 'Negative', status: 'normal', related: 'Fat Metabolism', tip: 'No ketones detected. Your body is using carbohydrates as primary fuel — healthy and normal.' },
+          { key: 'leukocytes', label: 'Leukocytes', icon: 'Shield', value: 'Neg', unit: '', range: 'Negative', status: 'normal', related: 'Immune Status', tip: 'No signs of immune response. Your immune system appears to be functioning well.' },
+          { key: 'nitrite', label: 'Nitrite', icon: 'AlertCircle', value: 'Neg', unit: '', range: 'Negative', status: 'normal', related: 'Infection Marker', tip: 'Negative result. No bacterial infection indicators present in urinary tract.' }
+        ],
+        affirmations: ['Today, move with intention.', 'Rest is productive. Honor your pace.', 'Nourishment is an act of self-respect.', 'Your rhythm is uniquely yours.', 'Small steps compound into transformation.'],
+        chartData: {
+          day: [
+            { x: 20, y: 148, label: null },
+            { x: 68, y: 118, label: null },
+            { x: 116, y: 88, label: null },
+            { x: 164, y: 108, label: 'Afternoon peak' },
+            { x: 212, y: 82, label: null },
+            { x: 260, y: 92, label: null },
+            { x: 320, y: 78, label: null }
+          ],
+          week: [
+            { x: 20, y: 152, label: null },
+            { x: 68, y: 112, label: null },
+            { x: 116, y: 78, label: 'Best sleep' },
+            { x: 164, y: 97, label: null },
+            { x: 212, y: 58, label: 'Peak hydration' },
+            { x: 260, y: 88, label: null },
+            { x: 320, y: 72, label: null }
+          ],
+          month: [
+            { x: 20, y: 138, label: null },
+            { x: 68, y: 102, label: null },
+            { x: 116, y: 118, label: null },
+            { x: 164, y: 72, label: 'Turning point' },
+            { x: 212, y: 88, label: null },
+            { x: 260, y: 62, label: null },
+            { x: 320, y: 52, label: 'Best month' }
+          ]
+        }
+      }
+
+      const PERSONS = [
+        {
+          name: 'Alex', initials: 'AX', role: 'You', score: 82, famStatus: 'optimal',
+          hydration: { fill: 0.78, label: 'Well hydrated', sub: 'Steady rhythm today' },
+          protein:   { bg: C.sageMuted, color: C.sageDark, label: 'Balanced', detail: 'Levels look great' },
+          ph:        { value: '7.1', pos: '55%', label: 'Balanced', color: C.sageDark, bg: C.sageMuted },
+          affirmations: ['Today, move with intention.', 'Rest is productive. Honor your pace.', 'Nourishment is an act of self-respect.', 'Your rhythm is uniquely yours.', 'Small steps compound into transformation.'],
+          insightIdx: 0,
+          chartData: {
+            day:   [{x:20,y:62},{x:68,y:48},{x:116,y:38},{x:164,y:55,label:'Afternoon peak'},{x:212,y:42},{x:260,y:50},{x:320,y:35}],
+            week:  [{x:20,y:72},{x:68,y:55},{x:116,y:40,label:'Best sleep'},{x:164,y:52},{x:212,y:33,label:'Peak hydration'},{x:260,y:46},{x:320,y:38}],
+            month: [{x:20,y:92},{x:68,y:78},{x:116,y:85},{x:164,y:60,label:'Turning point'},{x:212,y:52},{x:260,y:44},{x:320,y:36,label:'Best month'}]
+          },
+          flowCallouts: {
+            day:   { head: 'Steady rhythm today',      body: 'Vitality held strong through the afternoon dip.' },
+            week:  { head: 'Mid-week was your peak',   body: 'Wednesday showed your strongest balance across all markers.' },
+            month: { head: 'A month of progress',      body: 'Overall trajectory is rising. Your consistency is the key.' }
+          },
+          flowBg: C.sageMuted,
+          flowSummaries: {
+            day:   [{ l:'Trajectory', v:'Steady'    }, { l:'Consistency', v:'Good'     }, { l:'Best hour', v:'3 PM'       }],
+            week:  [{ l:'Trajectory', v:'Rising'    }, { l:'Consistency', v:'Strong'   }, { l:'Best day',  v:'Wednesday'  }],
+            month: [{ l:'Trajectory', v:'Improving' }, { l:'Consistency', v:'Building' }, { l:'Best week', v:'Week 4'     }]
+          }
+        },
+        {
+          name: 'Dad', initials: 'DA', role: 'Father', score: 60, famStatus: 'attention',
+          hydration: { fill: 0.40, label: 'Needs hydration', sub: 'Drink more water today' },
+          protein:   { bg: C.ochreMuted, color: '#9A6820', label: 'Trace found', detail: 'Monitor kidney markers' },
+          ph:        { value: '5.8', pos: '30%', label: 'Slightly acidic', color: '#9A6820', bg: C.ochreMuted },
+          affirmations: ['Drink water — it\'s the foundation.', 'Hydration fuels every cell in your body.', 'Small changes today shape tomorrow.', 'Your body signals. Listen and respond.', 'A glass of water is an act of self-care.'],
+          insightIdx: 1,
+          chartData: {
+            day:   [{x:20,y:92},{x:68,y:78},{x:116,y:100},{x:164,y:132,label:'Afternoon dip'},{x:212,y:108},{x:260,y:120},{x:320,y:112}],
+            week:  [{x:20,y:108},{x:68,y:92},{x:116,y:118},{x:164,y:96,label:'Recovery day'},{x:212,y:130},{x:260,y:104},{x:320,y:122}],
+            month: [{x:20,y:82},{x:68,y:90},{x:116,y:105},{x:164,y:118,label:'Trend shift'},{x:212,y:128},{x:260,y:132},{x:320,y:142}]
+          },
+          flowCallouts: {
+            day:   { head: 'Afternoon dip detected',   body: 'Hydration dropped in the afternoon. Try a glass of water after lunch.' },
+            week:  { head: 'Inconsistent pattern',     body: 'Thursday showed recovery but weekend needs attention.' },
+            month: { head: 'Gradual decline noted',    body: 'Hydration trends show a steady drop. Habit changes are recommended.' }
+          },
+          flowBg: C.ochreMuted,
+          flowSummaries: {
+            day:   [{ l:'Trajectory', v:'Dipping'   }, { l:'Consistency', v:'Moderate'  }, { l:'Best hour', v:'10 AM'      }],
+            week:  [{ l:'Trajectory', v:'Unsteady'  }, { l:'Consistency', v:'Irregular' }, { l:'Best day',  v:'Thursday'   }],
+            month: [{ l:'Trajectory', v:'Declining' }, { l:'Consistency', v:'Dropping'  }, { l:'Best week', v:'Week 1'     }]
+          }
+        },
+        {
+          name: 'Mom', initials: 'MO', role: 'Mother', score: 38, famStatus: 'alert',
+          hydration: { fill: 0.22, label: 'Dehydrated', sub: 'Urgent: increase water intake' },
+          protein:   { bg: C.terracottaMuted, color: C.terracotta, label: 'Elevated', detail: 'Consult your doctor' },
+          ph:        { value: '5.2', pos: '18%', label: 'Very acidic', color: C.terracotta, bg: C.terracottaMuted },
+          affirmations: ['Rest is medicine. Honor it today.', 'Healing begins with one small step.', 'Your body deserves gentle care.', 'Let rest be your strength today.', 'Recovery is not weakness — it\'s wisdom.'],
+          insightIdx: 2,
+          chartData: {
+            day:   [{x:20,y:132},{x:68,y:142},{x:116,y:138},{x:164,y:158,label:'Lowest energy'},{x:212,y:150},{x:260,y:160},{x:320,y:165}],
+            week:  [{x:20,y:128},{x:68,y:140},{x:116,y:132},{x:164,y:152,label:'Critical day'},{x:212,y:158},{x:260,y:150},{x:320,y:168}],
+            month: [{x:20,y:112},{x:68,y:120},{x:116,y:130},{x:164,y:140,label:'Consistent low'},{x:212,y:150},{x:260,y:160},{x:320,y:168}]
+          },
+          flowCallouts: {
+            day:   { head: 'Low energy throughout',    body: 'Vitality stayed below optimal all day. Rest and hydrate.' },
+            week:  { head: 'Recovery needed',          body: 'The body is signaling persistent stress. Gentle care is key.' },
+            month: { head: 'Consistent concern',       body: 'Markers have been flagged for weeks. Medical guidance is advised.' }
+          },
+          flowBg: C.terracottaMuted,
+          flowSummaries: {
+            day:   [{ l:'Trajectory', v:'Low'        }, { l:'Consistency', v:'Weak'     }, { l:'Best hour', v:'8 AM'       }],
+            week:  [{ l:'Trajectory', v:'Falling'    }, { l:'Consistency', v:'Poor'     }, { l:'Best day',  v:'Monday'     }],
+            month: [{ l:'Trajectory', v:'Concerning' }, { l:'Consistency', v:'Critical' }, { l:'Best week', v:'Week 1'     }]
+          }
+        }
+      ]
+
+      /* ─────────────────────────────────────────────
+   ICON COMPONENT (Lucide UMD wrapper)
+   lucide UMD format: [tag, defaultAttrs, [[childTag, childAttrs], ...]]
+───────────────────────────────────────────── */
+      const renderChildren = children => {
+        if (!children || !Array.isArray(children)) return ''
+        return children
+          .map(child => {
+            if (!Array.isArray(child) || child.length < 2) return ''
+            const [t, a, nested] = child
+            const attrStr = Object.entries(a || {})
+              .map(([k, v]) => `${k}="${v}"`)
+              .join(' ')
+            const inner = nested ? renderChildren(nested) : ''
+            return inner ? `<${t} ${attrStr}>${inner}</${t}>` : `<${t} ${attrStr}/>`
+          })
+          .join('')
+      }
+
+      const Icon = ({ name, size = 20, color = 'currentColor', strokeWidth = 1.6, style = {} }) => {
+        const ref = useRef(null)
+        useEffect(() => {
+          const render = () => {
+            if (!ref.current || !window.lucide) return false
+            try {
+              const icon = window.lucide[name]
+              if (!icon || !Array.isArray(icon)) return false
+              const children = icon[2] || []
+              ref.current.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${renderChildren(children)}</svg>`
+              return true
+            } catch (e) {
+              return false
+            }
+          }
+          if (!render()) {
+            const t = setTimeout(render, 800)
+            return () => clearTimeout(t)
+          }
+        }, [name, size, color, strokeWidth])
+        return <span ref={ref} style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, ...style }} />
+      }
+
+      /* ─────────────────────────────────────────────
+   STATUS BAR
+───────────────────────────────────────────── */
+      const StatusBar = () => {
+        const [time, setTime] = useState('')
+        useEffect(() => {
+          const fmt = () => {
+            const d = new Date()
+            setTime(d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', ''))
+          }
+          fmt()
+          const t = setInterval(fmt, 10000)
+          return () => clearInterval(t)
+        }, [])
+        return (
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 50, zIndex: 90, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '0 28px 6px', pointerEvents: 'none' }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: C.charcoal, letterSpacing: '-0.3px' }}>{time}</span>
+            <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+              {/* Signal bars */}
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="none">
+                <rect x="0" y="7" width="3" height="4" rx="0.8" fill={C.charcoal} />
+                <rect x="4.5" y="4.5" width="3" height="6.5" rx="0.8" fill={C.charcoal} />
+                <rect x="9" y="2" width="3" height="9" rx="0.8" fill={C.charcoal} />
+                <rect x="13.5" y="0" width="3" height="11" rx="0.8" fill={C.charcoal} opacity="0.3" />
+              </svg>
+              {/* WiFi */}
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none">
+                <path d="M7.5 8.5 A0.8 0.8 0 1 1 7.5 10.1 A0.8 0.8 0 0 1 7.5 8.5Z" fill={C.charcoal} />
+                <path d="M4.5 6.5 Q7.5 3.5 10.5 6.5" stroke={C.charcoal} strokeWidth="1.2" strokeLinecap="round" fill="none" />
+                <path d="M2 4 Q7.5 -0.5 13 4" stroke={C.charcoal} strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.45" />
+              </svg>
+              {/* Battery */}
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+                <rect x="0.5" y="0.5" width="20" height="11" rx="2.5" stroke={C.charcoal} strokeWidth="1" />
+                <rect x="21.5" y="3.5" width="2" height="5" rx="1" fill={C.charcoal} opacity="0.5" />
+                <rect x="2" y="2" width="13" height="8" rx="1.5" fill={C.charcoal} />
+              </svg>
+            </div>
+          </div>
+        )
+      }
+
+      /* ─────────────────────────────────────────────
+   BOTTOM TAB BAR
+───────────────────────────────────────────── */
+      const BottomTabBar = ({ active, setActive }) => {
+        const tabs = [
+          { id: 0, icon: 'Leaf', label: 'Sanctuary' },
+          { id: 1, icon: 'Activity', label: 'Insights' },
+          { id: 2, icon: 'TrendingUp', label: 'Flow' }
+        ]
+        return (
+          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 72, zIndex: 80, background: 'rgba(250,247,242,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderTop: `1px solid rgba(232,213,176,0.6)`, display: 'flex', alignItems: 'center' }}>
+            {tabs.map(tab => {
+              const on = active === tab.id
+              return (
+                <button key={tab.id} onClick={() => setActive(tab.id)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 0', paddingBottom: 16 }}>
+                  <Icon name={tab.icon} size={21} color={on ? C.sage : C.charcoal30} strokeWidth={on ? 2.2 : 1.5} />
+                  <span style={{ fontSize: 9, letterSpacing: '0.07em', textTransform: 'uppercase', color: on ? C.sage : C.charcoal30, fontWeight: on ? 600 : 400 }}>{tab.label}</span>
+                  {on && <span style={{ width: 4, height: 4, borderRadius: '50%', background: C.sage, position: 'absolute', bottom: 14 }} />}
+                </button>
+              )
+            })}
+          </div>
+        )
+      }
+
+      /* ─────────────────────────────────────────────
+   SCREEN 1 — SANCTUARY
+───────────────────────────────────────────── */
+      const NOTION_IMGS = ['pic/5肌肉.png', 'pic/5医生.png', 'pic/5真棒.png']
+
+      const GreetingHeader = ({ onToast, currentPerson, familyMembers, onAvatarClick }) => {
+        const hour = new Date().getHours()
+        const greeting = hour < 12 ? 'Good morning,' : hour < 17 ? 'Good afternoon,' : 'Good evening,'
+        const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+        const [notionIdx, setNotionIdx] = useState(null)
+        const [notionImg, setNotionImg] = useState('')
+        const [avatarKey, setAvatarKey] = useState(0)
+
+        const statusColor = s => (s === 'optimal' ? C.sage : s === 'attention' ? C.ochre : C.terracotta)
+        const statusBg = s => (s === 'optimal' ? C.sageMuted : s === 'attention' ? C.ochreMuted : C.terracottaMuted)
+        const avatarColor = s => s === 'optimal' ? { bg: C.sageMuted, border: `${C.sage}50`, text: C.sageDark } : s === 'attention' ? { bg: C.ochreMuted, border: `${C.ochre}50`, text: '#9A6820' } : { bg: C.terracottaMuted, border: `${C.terracotta}50`, text: C.terracotta }
+
+        const sendNotion = (member, i) => {
+          if (notionIdx !== null) return
+          setNotionImg(NOTION_IMGS[Math.floor(Math.random() * NOTION_IMGS.length)])
+          setNotionIdx(i)
+          onToast(`Reminder sent to ${member.name} 💧`)
+          setTimeout(() => setNotionIdx(null), 1500)
+        }
+
+        const handleAvatarClick = () => {
+          setAvatarKey(k => k + 1)
+          onAvatarClick()
+        }
+
+        const personIdx = PERSONS.indexOf(currentPerson)
+        const ac = avatarColor(currentPerson.famStatus)
+
+        return (
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+              <div>
+                <p style={{ margin: 0, fontSize: 13, color: C.charcoal60, fontFamily: "'Playfair Display',Georgia,serif", fontStyle: 'italic', marginBottom: 2 }}>{greeting}</p>
+                <h1 style={{ margin: 0, fontSize: 30, fontWeight: 300, color: C.charcoal, letterSpacing: '-0.5px', lineHeight: 1.1 }}>{currentPerson.name}</h1>
+                {currentPerson.role !== 'You'
+                  ? <p style={{ margin: '3px 0 0', fontSize: 11, color: C.charcoal60, letterSpacing: '0.03em', fontWeight: 500 }}>{currentPerson.role}'s Dashboard</p>
+                  : <p style={{ margin: '4px 0 0', fontSize: 11, color: C.charcoal30, letterSpacing: '0.02em' }}>{dateStr}</p>
+                }
+              </div>
+              {/* Clickable avatar with page-dot indicator */}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, marginTop: 4 }}>
+                <button
+                  key={avatarKey}
+                  onClick={handleAvatarClick}
+                  className="person-switch"
+                  style={{ width: 42, height: 42, borderRadius: '50%', background: ac.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: `2px solid ${ac.border}`, cursor: 'pointer', padding: 0, outline: 'none' }}
+                >
+                  <span style={{ fontSize: 13, fontWeight: 600, color: ac.text }}>{currentPerson.initials}</span>
+                </button>
+                {/* 3-dot person indicator */}
+                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {PERSONS.map((_, i) => (
+                    <span key={i} style={{ width: i === personIdx ? 6 : 4, height: i === personIdx ? 6 : 4, borderRadius: '50%', background: i === personIdx ? ac.text : C.charcoal30, transition: 'all 0.25s ease', flexShrink: 0 }} />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Family Members Strip */}
+            <div style={{ background: C.sandMuted, borderRadius: 16, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 14, boxShadow: '0 1px 8px rgba(44,36,22,0.05)' }}>
+              <span style={{ fontSize: 9, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.09em', fontWeight: 500, flexShrink: 0 }}>Family</span>
+              {familyMembers.map((member, i) => (
+                <div key={member.name} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flex: 1, position: 'relative' }}>
+                  <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+                    <div style={{ width: 38, height: 38, borderRadius: '50%', background: statusBg(member.famStatus), display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2.5px solid ${statusColor(member.famStatus)}` }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: statusColor(member.famStatus) }}>{member.initials}</span>
+                    </div>
+                    {notionIdx === i && notionImg && <img src={notionImg} className="notion-pop" style={{ position: 'absolute', bottom: 60, left: '50%', width: 72, height: 72, objectFit: 'contain', pointerEvents: 'none', zIndex: 10 }} />}
+                  </div>
+                  <span style={{ fontSize: 10, color: C.charcoal60, fontWeight: 400 }}>{member.name}</span>
+                  <button onClick={() => sendNotion(member, i)} style={{ background: C.ochreMuted, border: `1px solid ${C.ochre}60`, borderRadius: 50, padding: '3px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontFamily: "'DM Sans',sans-serif" }}>
+                    <Icon name="Droplets" size={10} color={C.ochre} strokeWidth={2.2} />
+                    <span style={{ fontSize: 9, color: C.ochre, fontWeight: 600, letterSpacing: '0.02em' }}>Notify</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      }
+
+      const VitalityRing = ({ score = 72 }) => {
+        const pct = score / 100
+        const circumference = 565
+        const targetOffset = circumference - circumference * pct
+        const angle = pct * 2 * Math.PI - Math.PI / 2
+        const cx = 110,
+          cy = 110,
+          r = 88
+        const dotX = cx + r * Math.cos(angle)
+        const dotY = cy + r * Math.sin(angle)
+        const [offset, setOffset] = useState(circumference)
+        useEffect(() => {
+          const t = setTimeout(() => setOffset(targetOffset), 80)
+          return () => clearTimeout(t)
+        }, [targetOffset])
+
+        const trackPath = `M ${cx} ${cy - r} C ${cx + 52} ${cy - r - 3} ${cx + r + 3} ${cy - 50} ${cx + r} ${cy} C ${cx + r + 2} ${cy + 53} ${cx + 50} ${cy + r + 2} ${cx} ${cy + r} C ${cx - 53} ${cy + r + 1} ${cx - r - 2} ${cy + 48} ${cx - r} ${cy} C ${cx - r - 1} ${cy - 54} ${cx - 50} ${cy - r - 1} ${cx} ${cy - r}`
+
+        const imgState = score >= 75 ? 'normal' : score >= 50 ? 'kuhuang' : 'unhealth'
+        const bgImage = `pic/bg-logo-${imgState}.png`
+        const innerFill = score >= 75 ? C.sageMuted : score >= 50 ? C.ochreMuted : C.terracottaMuted
+        const statusLabel = score >= 75 ? 'Healthy' : score >= 50 ? 'Stay Hydrated' : 'Needs Attention'
+        const statusClr = score >= 75 ? C.sageDark : score >= 50 ? '#9A6820' : C.terracotta
+        const ringClr = score >= 75 ? C.sage : score >= 50 ? C.ochre : C.terracotta
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '10px 0 4px' }}>
+            <svg width="220" height="220" viewBox="0 0 220 220">
+              <defs>
+                <clipPath id="innerCircleClip">
+                  <circle cx={cx} cy={cy} r="73" />
+                </clipPath>
+                <filter id="scoreShadow" x="-5%" y="-25%" width="260%" height="260%">
+                  <feDropShadow dx="0" dy="1" stdDeviation="2" floodColor="rgba(255,255,255,0.6)" floodOpacity="0.8" />
+                </filter>
+              </defs>
+              <path d={trackPath} fill="none" stroke={C.sand} strokeWidth="9" strokeLinecap="round" opacity="0.7" />
+              <path d={trackPath} fill="none" stroke={ringClr} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset 1.6s cubic-bezier(0.35,0,0.15,1)' }} />
+              <circle cx={cx} cy={cy} r="74" fill={innerFill} opacity="0.55" />
+              <image href={bgImage} x={cx - 120} y={cy - 130} width="260" height="260" clipPath="url(#innerCircleClip)" opacity="0.28" preserveAspectRatio="xMidYMid meet" />
+              <circle cx={dotX} cy={dotY} r="5" fill={ringClr} className="dot-pulse" />
+            </svg>
+            <div style={{ marginTop: -6, textAlign: 'center' }}>
+              <span style={{ fontSize: 20, fontWeight: 600, color: statusClr, fontFamily: "'DM Sans',sans-serif", letterSpacing: '0.01em' }}>
+                {statusLabel} · {score} pts
+              </span>
+            </div>
+          </div>
+        )
+      }
+
+      const HydrationCard = ({ hydration }) => {
+        const fill = hydration.fill
+        const fillY = 100 - fill * 100
+        const fillColor = fill >= 0.65 ? C.sage : fill >= 0.40 ? C.ochre : C.terracotta
+        const fillColor2 = fill >= 0.65 ? '#5C9E72' : fill >= 0.40 ? '#B8832A' : '#A8432A'
+        return (
+          <div style={{ gridColumn: '1/3', gridRow: '1/3', background: C.sandMuted, borderRadius: 22, padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 2px 18px rgba(44,36,22,0.07)', overflow: 'hidden', position: 'relative' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: C.charcoal60, letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>Hydration</span>
+              <Icon name="Droplets" size={16} color={fillColor} strokeWidth={1.8} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', flex: 1, alignItems: 'center', padding: '8px 0' }}>
+              <svg width="90" height="115" viewBox="0 0 90 115">
+                <defs>
+                  <clipPath id="dropClip">
+                    <path d="M45 5 C45 5 8 52 8 72 C8 93 24.5 108 45 108 C65.5 108 82 93 82 72 C82 52 45 5 45 5Z" />
+                  </clipPath>
+                  <linearGradient id="bubbleGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={fillColor} stopOpacity="0.9" />
+                    <stop offset="100%" stopColor={fillColor2} stopOpacity="0.7" />
+                  </linearGradient>
+                </defs>
+                <path d="M45 5 C45 5 8 52 8 72 C8 93 24.5 108 45 108 C65.5 108 82 93 82 72 C82 52 45 5 45 5Z" fill="rgba(232,213,176,0.5)" stroke={C.sand} strokeWidth="1.5" />
+                <g clipPath="url(#dropClip)">
+                  <rect x="0" y={fillY} width="90" height="115" fill="url(#bubbleGrad)" opacity="0.72" className="animate-water-fill" style={{ transformOrigin: '0 108px' }} />
+                  <circle cx="32" cy="88" r="4" fill="white" opacity="0.5" className="bubble1" />
+                  <circle cx="54" cy="95" r="2.5" fill="white" opacity="0.45" className="bubble2" />
+                  <circle cx="44" cy="80" r="3" fill="white" opacity="0.4" className="bubble3" />
+                </g>
+                <path d="M32 22 C28 30 24 42 25 52" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.35" fill="none" />
+              </svg>
+            </div>
+            <div>
+              <p style={{ margin: 0, fontSize: 15, fontWeight: 500, color: C.charcoal }}>{hydration.label}</p>
+              <p style={{ margin: '2px 0 0', fontSize: 11, color: C.charcoal60 }}>{hydration.sub}</p>
+            </div>
+          </div>
+        )
+      }
+
+      const ProteinCard = ({ protein }) => (
+        <div style={{ background: protein.bg, borderRadius: 22, padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 2px 14px rgba(44,36,22,0.06)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: C.charcoal60, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>Protein</span>
+            <Icon name="Zap" size={14} color={protein.color} strokeWidth={1.8} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, marginTop: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: protein.color, display: 'inline-block', flexShrink: 0 }} className="dot-pulse" />
+              <span style={{ fontSize: 13, fontWeight: 500, color: protein.color }}>{protein.label}</span>
+            </div>
+            <p style={{ margin: 0, fontSize: 10, color: C.charcoal60, lineHeight: 1.5 }}>{protein.detail}</p>
+          </div>
+        </div>
+      )
+
+      const PhCard = ({ ph }) => (
+        <div style={{ background: ph.bg, borderRadius: 22, padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 2px 14px rgba(44,36,22,0.06)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: C.charcoal60, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>pH</span>
+            <Icon name="FlaskConical" size={14} color={ph.color} strokeWidth={1.8} />
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <p style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 600, color: ph.color, lineHeight: 1 }}>{ph.value}</p>
+            <p style={{ margin: '0 0 8px', fontSize: 10, fontWeight: 500, color: ph.color }}>{ph.label}</p>
+            <div style={{ position: 'relative', height: 6, borderRadius: 3, background: `linear-gradient(to right, ${C.terracotta}, ${C.ochre} 50%, ${C.sage})` }}>
+              <div style={{ position: 'absolute', top: '50%', left: ph.pos, transform: 'translate(-50%,-50%)', width: 10, height: 10, borderRadius: '50%', background: 'white', boxShadow: `0 0 0 2px ${ph.color}`, border: `1.5px solid white` }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+              <span style={{ fontSize: 8, color: C.charcoal30 }}>Acid</span>
+              <span style={{ fontSize: 8, color: C.charcoal30 }}>Base</span>
+            </div>
+          </div>
+        </div>
+      )
+
+      const DailyIntentionBanner = ({ affirmations }) => {
+        const [idx, setIdx] = useState(0)
+        const [fade, setFade] = useState(true)
+        useEffect(() => { setIdx(0) }, [affirmations])
+        const cycle = () => {
+          setFade(false)
+          setTimeout(() => {
+            setIdx(i => (i + 1) % affirmations.length)
+            setFade(true)
+          }, 200)
+        }
+        return (
+          <div onClick={cycle} style={{ background: C.sand, borderRadius: 20, padding: '18px 20px', cursor: 'pointer', userSelect: 'none', marginTop: 14, boxShadow: '0 2px 12px rgba(44,36,22,0.07)' }}>
+            <p style={{ margin: 0, fontSize: 14, fontFamily: "'Playfair Display',Georgia,serif", fontStyle: 'italic', color: C.charcoal, lineHeight: 1.6, opacity: fade ? 1 : 0, transition: 'opacity 0.2s ease' }}>"{affirmations[idx]}"</p>
+            <p style={{ margin: '8px 0 0', fontSize: 10, color: C.charcoal30, letterSpacing: '0.05em' }}>TAP TO REFRESH</p>
+          </div>
+        )
+      }
+
+      const SanctuaryScreen = ({ setScreen, personIdx, cyclePersons }) => {
+        const [toast, setToast] = useState(null)
+        const showToast = msg => {
+          setToast(msg)
+          setTimeout(() => setToast(null), 2500)
+        }
+        const currentPerson = PERSONS[personIdx]
+        const familyMembers = PERSONS.filter((_, i) => i !== personIdx)
+
+        return (
+          <div className="screen-scroll animate-float-up" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: C.parchment, padding: '52px 20px 80px', overflowY: 'auto' }}>
+            <GreetingHeader onToast={showToast} currentPerson={currentPerson} familyMembers={familyMembers} onAvatarClick={cyclePersons} />
+            <VitalityRing key={personIdx} score={currentPerson.score} />
+            <h3 style={{ margin: '8px 0 10px', fontSize: 11, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 500 }}>Quick Status</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gridTemplateRows: '140px 140px', gap: 10 }}>
+              <HydrationCard hydration={currentPerson.hydration} />
+              <ProteinCard protein={currentPerson.protein} />
+              <PhCard ph={currentPerson.ph} />
+            </div>
+            <DailyIntentionBanner affirmations={currentPerson.affirmations} />
+            <button
+              onClick={() => setScreen('detail')}
+              style={{ width: '100%', marginTop: 14, background: C.charcoal, color: 'white', borderRadius: 16, padding: '14px 0', fontSize: 14, fontWeight: 500, fontFamily: "'DM Sans',sans-serif", border: 'none', cursor: 'pointer', letterSpacing: '0.01em', boxShadow: '0 4px 20px rgba(44,36,22,0.20)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            >
+              <Icon name="FileText" size={16} color="white" strokeWidth={1.8} />
+              View Full Report →
+            </button>
+
+            {/* Toast notification */}
+            {toast && (
+              <div style={{ position: 'fixed', bottom: 90, left: '50%', transform: 'translateX(-50%)', background: C.charcoal, borderRadius: 50, padding: '10px 20px', boxShadow: '0 4px 20px rgba(44,36,22,0.3)', zIndex: 300, animation: 'fade-in 0.2s ease', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 12, color: 'white', fontWeight: 500 }}>{toast}</span>
+              </div>
+            )}
+          </div>
+        )
+      }
+
+      /* ─────────────────────────────────────────────
+   DETAIL SCREEN — FULL HEALTH REPORT
+───────────────────────────────────────────── */
+      const DetailScreen = ({ setScreen }) => {
+        const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+        const score = DEMO.vitality.score
+        const statusColor = score >= 75 ? C.sage : score >= 50 ? C.ochre : C.terracotta
+        const statusLabel = score >= 75 ? 'Healthy' : score >= 50 ? 'Stay Hydrated' : 'Needs Attention'
+
+        const markerSt = {
+          normal: { color: C.sage, bg: C.sageMuted, label: 'Normal' },
+          caution: { color: C.ochre, bg: C.ochreMuted, label: 'Caution' },
+          alert: { color: C.terracotta, bg: C.terracottaMuted, label: 'Alert' }
+        }
+
+        return (
+          <div className="screen-scroll animate-float-up" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: C.parchment, padding: '52px 20px 40px', overflowY: 'auto' }}>
+            {/* Header row */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+              <button onClick={() => setScreen(0)} style={{ background: C.sandMuted, border: 'none', borderRadius: 50, padding: '7px 14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, fontFamily: "'DM Sans',sans-serif", flexShrink: 0, boxShadow: '0 1px 6px rgba(44,36,22,0.08)' }}>
+                <Icon name="ArrowLeft" size={14} color={C.charcoal60} strokeWidth={2.2} />
+                <span style={{ fontSize: 12, color: C.charcoal60, fontWeight: 500 }}>Back</span>
+              </button>
+              <div>
+                <img src="pic/logo-1.png" style={{ height: 20, objectFit: 'contain', opacity: 0.75, marginBottom: 2, display: 'block' }} alt="U-CHECK" />
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 300, color: C.charcoal, letterSpacing: '-0.4px' }}>Health Report</h2>
+              </div>
+            </div>
+
+            {/* Score Summary Card */}
+            <div style={{ background: C.sandMuted, borderRadius: 20, padding: '16px 20px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 2px 14px rgba(44,36,22,0.07)' }}>
+              <div>
+                <p style={{ margin: '0 0 2px', fontSize: 10, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.09em', fontWeight: 500 }}>Vitality Score</p>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+                  <span style={{ fontSize: 44, fontWeight: 300, color: C.charcoal, letterSpacing: '-1.5px', lineHeight: 1 }}>{score}</span>
+                  <span style={{ fontSize: 14, color: C.charcoal30 }}>/100</span>
+                </div>
+              </div>
+              <div style={{ background: `${statusColor}18`, borderRadius: 50, padding: '7px 16px', border: `1.5px solid ${statusColor}50` }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: statusColor }}>{statusLabel}</span>
+              </div>
+            </div>
+
+            <p style={{ margin: '0 0 16px', fontSize: 11, color: C.charcoal30, letterSpacing: '0.02em' }}>Measured: {dateStr}</p>
+
+            <h3 style={{ margin: '0 0 12px', fontSize: 11, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 500 }}>Biomarkers</h3>
+
+            {/* Biomarker Cards */}
+            {DEMO.biomarkers.map((bm, i) => {
+              const st = markerSt[bm.status]
+              return (
+                <div key={i} style={{ background: 'white', borderRadius: 20, padding: '16px 18px', marginBottom: 12, boxShadow: '0 2px 16px rgba(44,36,22,0.07)', borderLeft: `3px solid ${st.color}` }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{ width: 32, height: 32, borderRadius: '50%', background: st.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name={bm.icon} size={15} color={st.color} strokeWidth={1.9} />
+                      </div>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: C.charcoal }}>{bm.label}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, background: st.bg, borderRadius: 50, padding: '3px 10px' }}>
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: st.color, display: 'inline-block' }} />
+                      <span style={{ fontSize: 10, fontWeight: 600, color: st.color }}>{st.label}</span>
+                    </div>
+                  </div>
+
+                  {/* Value */}
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, marginBottom: 4 }}>
+                    <span style={{ fontSize: 30, fontWeight: 300, color: C.charcoal, letterSpacing: '-0.5px', lineHeight: 1 }}>{bm.value}</span>
+                    {bm.unit && <span style={{ fontSize: 12, color: C.charcoal60 }}>{bm.unit}</span>}
+                  </div>
+                  <p style={{ margin: '0 0 10px', fontSize: 11, color: C.charcoal30 }}>Reference range: {bm.range}</p>
+
+                  {/* Related + Tip block */}
+                  <div style={{ background: st.bg, borderRadius: 12, padding: '10px 12px' }}>
+                    <p style={{ margin: '0 0 5px', fontSize: 10, color: st.color, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>📍 {bm.related}</p>
+                    <p style={{ margin: 0, fontSize: 12, color: C.charcoal60, lineHeight: 1.65 }}>💡 {bm.tip}</p>
+                  </div>
+                </div>
+              )
+            })}
+
+            <p style={{ margin: '14px 0 0', textAlign: 'center', fontSize: 10, color: C.charcoal30, letterSpacing: '0.01em', lineHeight: 1.9 }}>
+              Results are indicative only and not a medical diagnosis.{'\n'}
+              Consult a healthcare professional for medical advice.
+            </p>
+          </div>
+        )
+      }
+
+      /* ─────────────────────────────────────────────
+   SCREEN 2 — INSIGHT ENGINE
+───────────────────────────────────────────── */
+      const INSIGHT_STATES = [
+        {
+          id: 'optimal',
+          label: 'Optimal',
+          bg: C.sageMuted,
+          border: C.sage,
+          textColor: C.sageDark,
+          icon: 'CheckCircle',
+          iconColor: C.sage,
+          headline: "You're in rhythm",
+          body: 'Your body is balanced and thriving. Every marker is within its ideal range. Keep honoring the habits that brought you here.',
+          action: 'Explore mindfulness',
+          svgEl: (
+            <svg width="100%" height="64" viewBox="0 0 280 64" fill="none">
+              {[0, 1, 2].map(i => (
+                <g key={i} transform={`translate(${60 + i * 80}, 10)`}>
+                  <path d="M0 32 C-8 20 -12 8 0 4 C12 8 8 20 0 32Z" fill={C.sage} opacity={0.5 + i * 0.15} />
+                  <path d="M0 32 C-6 18 0 4 0 4" stroke={C.sageDark} strokeWidth="0.8" fill="none" opacity="0.5" />
+                </g>
+              ))}
+            </svg>
+          )
+        },
+        {
+          id: 'attention',
+          label: 'Attention',
+          bg: C.ochreMuted,
+          border: C.ochre,
+          textColor: '#9A6820',
+          icon: 'Sun',
+          iconColor: C.ochre,
+          headline: 'A gentle nudge',
+          body: 'Hydration is trailing your usual pace. Your body is asking for water — a glass now could restore your balance and clarity.',
+          action: 'Log water intake',
+          svgEl: (
+            <svg width="100%" height="64" viewBox="0 0 280 64" fill="none">
+              <defs>
+                <linearGradient id="sandGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={C.ochre} stopOpacity="0.7" />
+                  <stop offset="100%" stopColor={C.ochre} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {/* Hourglass silhouette */}
+              <path d="M100 10 L180 10 L145 37 L180 58 L100 58 L135 37 Z" fill="url(#sandGrad)" opacity="0.6" />
+              {/* Sand particles */}
+              {[138, 142, 140, 136, 144].map((x, i) => (
+                <circle key={i} cx={x} cy={20 + i * 4} r="1.5" fill={C.ochre} opacity="0.8" />
+              ))}
+            </svg>
+          )
+        },
+        {
+          id: 'alert',
+          label: 'Alert',
+          bg: C.terracottaMuted,
+          border: C.terracotta,
+          textColor: '#9B3E28',
+          icon: 'AlertTriangle',
+          iconColor: C.terracotta,
+          headline: 'Your body is speaking',
+          body: "Acidity indicators are elevated. Consider alkaline-rich foods, a short breathing exercise, or more rest. We'll monitor this with you.",
+          action: 'See monitoring plan',
+          svgEl: (
+            <svg width="100%" height="64" viewBox="0 0 280 64" fill="none">
+              <path d="M20 44 C55 20 85 52 120 30 C155 8 185 44 220 28 C240 20 255 36 260 44" stroke={C.terracotta} strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.65" />
+              <path d="M20 52 C55 32 85 60 120 40 C155 18 185 52 220 38 C240 30 255 44 260 52" stroke={C.terracotta} strokeWidth="1.2" fill="none" strokeLinecap="round" opacity="0.35" />
+            </svg>
+          )
+        }
+      ]
+
+      const InsightTimeline = () => {
+        const items = [
+          { time: '10:30 AM', text: 'Morning vitals logged', color: C.sage },
+          { time: '12:15 PM', text: 'pH noted — slightly acidic', color: C.ochre },
+          { time: '3:40 PM', text: 'Hydration reminder sent', color: C.charcoal30 }
+        ]
+        return (
+          <div style={{ marginTop: 20, paddingLeft: 4 }}>
+            <h4 style={{ margin: '0 0 12px', fontSize: 10, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 500 }}>Today's log</h4>
+            <div style={{ position: 'relative' }}>
+              <div style={{ position: 'absolute', left: 6, top: 8, bottom: 8, width: 1, background: `repeating-linear-gradient(to bottom, ${C.charcoal30} 0, ${C.charcoal30} 4px, transparent 4px, transparent 8px)` }} />
+              {items.map((it, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: i < items.length - 1 ? 14 : 0 }}>
+                  <div style={{ width: 13, height: 13, borderRadius: '50%', background: it.color, flexShrink: 0, marginTop: 2, boxShadow: `0 0 0 3px ${it.color}25` }} />
+                  <div>
+                    <p style={{ margin: 0, fontSize: 11, color: C.charcoal60 }}>{it.text}</p>
+                    <p style={{ margin: '2px 0 0', fontSize: 10, color: C.charcoal30 }}>{it.time}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      }
+
+      const InsightScreen = ({ personIdx }) => {
+        const [stateIdx, setStateIdx] = useState(PERSONS[personIdx].insightIdx)
+        const [animKey, setAnimKey] = useState(0)
+        const s = INSIGHT_STATES[stateIdx]
+
+        useEffect(() => {
+          setStateIdx(PERSONS[personIdx].insightIdx)
+          setAnimKey(k => k + 1)
+        }, [personIdx])
+
+        const switchState = i => {
+          setStateIdx(i)
+          setAnimKey(k => k + 1)
+        }
+
+        return (
+          <div className="screen-scroll animate-float-up" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: C.parchment, padding: '52px 20px 80px', overflowY: 'auto' }}>
+            <p style={{ margin: '0 0 2px', fontSize: 11, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 500 }}>Insight Engine</p>
+            <h2 style={{ margin: '0 0 20px', fontSize: 26, fontWeight: 300, color: C.charcoal, letterSpacing: '-0.4px' }}>Health Alerts</h2>
+
+            {/* State Toggle */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#F0EAE0', borderRadius: 50, padding: 4 }}>
+              {INSIGHT_STATES.map((st, i) => (
+                <button
+                  key={st.id}
+                  onClick={() => switchState(i)}
+                  style={{
+                    flex: 1,
+                    padding: '7px 0',
+                    borderRadius: 50,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: stateIdx === i ? 600 : 400,
+                    fontFamily: "'DM Sans',sans-serif",
+                    background: stateIdx === i ? 'white' : 'transparent',
+                    color: stateIdx === i ? C.charcoal : C.charcoal60,
+                    boxShadow: stateIdx === i ? '0 1px 8px rgba(44,36,22,0.12)' : 'none',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Insight Card */}
+            <div key={animKey} className="animate-fade-in" style={{ background: s.bg, borderRadius: 24, padding: 22, marginBottom: 6, borderLeft: `3px solid ${s.border}`, boxShadow: `0 4px 24px rgba(44,36,22,0.09), 0 1px 6px rgba(44,36,22,0.05)` }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: '50%', background: `${s.border}20`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={s.icon} size={18} color={s.iconColor} strokeWidth={1.8} />
+                  </div>
+                  <span style={{ fontSize: 11, color: C.charcoal60, fontWeight: 500, letterSpacing: '0.04em' }}>{s.label} State</span>
+                </div>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: s.border }} />
+              </div>
+
+              <h3 style={{ margin: '0 0 10px', fontSize: 22, fontWeight: 500, color: C.charcoal, letterSpacing: '-0.3px', lineHeight: 1.25 }}>{s.headline}</h3>
+              <p style={{ margin: '0 0 16px', fontSize: 13.5, color: C.charcoal60, lineHeight: 1.75 }}>{s.body}</p>
+
+              {/* SVG metaphor */}
+              <div style={{ marginBottom: 16, opacity: 0.85 }}>{s.svgEl}</div>
+
+              {/* Action chip */}
+              <button style={{ background: 'white', border: `1px solid ${s.border}40`, borderRadius: 50, padding: '8px 18px', fontSize: 12, fontWeight: 500, color: s.textColor, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", boxShadow: '0 1px 4px rgba(44,36,22,0.08)' }}>{s.action} →</button>
+            </div>
+
+            <InsightTimeline />
+          </div>
+        )
+      }
+
+      /* ─────────────────────────────────────────────
+   SCREEN 3 — THE FLOW
+───────────────────────────────────────────── */
+      const buildSmoothPath = pts => {
+        if (pts.length < 2) return ''
+        let d = `M ${pts[0].x} ${pts[0].y}`
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[Math.max(0, i - 1)]
+          const p1 = pts[i]
+          const p2 = pts[i + 1]
+          const p3 = pts[Math.min(pts.length - 1, i + 2)]
+          const t = 0.38
+          const cp1x = p1.x + (p2.x - p0.x) * t
+          const cp1y = p1.y + (p2.y - p0.y) * t
+          const cp2x = p2.x - (p3.x - p1.x) * t
+          const cp2y = p2.y - (p3.y - p1.y) * t
+          d += ` C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x},${p2.y}`
+        }
+        return d
+      }
+
+      const buildFillPath = (pts, baseline = 190) => {
+        const curve = buildSmoothPath(pts)
+        return `${curve} L ${pts[pts.length - 1].x} ${baseline} L ${pts[0].x} ${baseline} Z`
+      }
+
+      const VitalityChart = ({ period, pts }) => {
+        const [visible, setVisible] = useState(true)
+        const prevKey = useRef(period)
+
+        useEffect(() => {
+          if (prevKey.current !== period) {
+            setVisible(false)
+            const t = setTimeout(() => {
+              setVisible(true)
+              prevKey.current = period
+            }, 220)
+            return () => clearTimeout(t)
+          }
+        }, [period])
+
+        const dayLabels = { day: ['6am', '9am', '12pm', '3pm', '6pm', '9pm', 'Now'], week: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], month: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7'] }
+        const labels = dayLabels[period]
+
+        return (
+          <div style={{ opacity: visible ? 1 : 0, transition: 'opacity 0.22s ease', background: 'white', borderRadius: 20, padding: '16px 16px 8px', boxShadow: '0 2px 20px rgba(44,36,22,0.08)' }}>
+            <svg width="100%" viewBox="0 0 340 200" preserveAspectRatio="xMidYMid meet" style={{ overflow: 'visible' }}>
+              <defs>
+                <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={C.sage} stopOpacity="0.28" />
+                  <stop offset="100%" stopColor={C.sage} stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="chartLine" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor={C.sage} stopOpacity="0.6" />
+                  <stop offset="100%" stopColor={C.sageDark} />
+                </linearGradient>
+              </defs>
+
+              {/* Grid lines */}
+              {[50, 90, 130, 170].map(y => (
+                <line key={y} x1="16" x2="324" y1={y} y2={y} stroke={C.sand} strokeWidth="1" strokeDasharray="4 5" opacity="0.7" />
+              ))}
+
+              {/* Fill area */}
+              <path d={buildFillPath(pts)} fill="url(#chartFill)" />
+
+              {/* Curve */}
+              <path d={buildSmoothPath(pts)} fill="none" stroke="url(#chartLine)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+
+              {/* Data dots */}
+              {pts.map((pt, i) => (
+                <circle key={i} cx={pt.x} cy={pt.y} r="4" fill={C.parchment} stroke={C.sage} strokeWidth="2" />
+              ))}
+
+              {/* Milestone annotations */}
+              {pts
+                .filter(pt => pt.label)
+                .map((pt, i) => {
+                  const left = pt.x < 170
+                  const tw = 72
+                  const rx = left ? pt.x - 4 : pt.x - tw + 4
+                  return (
+                    <g key={i}>
+                      <line x1={pt.x} y1={pt.y - 6} x2={pt.x} y2={pt.y - 24} stroke={C.charcoal30} strokeWidth="1" strokeDasharray="2 2" />
+                      <rect x={rx} y={pt.y - 38} width={tw} height={16} rx="8" fill="white" style={{ filter: 'drop-shadow(0 1px 5px rgba(44,36,22,0.14))' }} />
+                      <text x={rx + tw / 2} y={pt.y - 27} textAnchor="middle" fontSize="8.5" fill={C.charcoal60} fontFamily="'DM Sans',sans-serif">
+                        {pt.label}
+                      </text>
+                    </g>
+                  )
+                })}
+
+              {/* X-axis labels */}
+              {pts.map((pt, i) => (
+                <text key={i} x={pt.x} y="200" textAnchor="middle" fontSize="8.5" fill={C.charcoal30} fontFamily="'DM Sans',sans-serif">
+                  {labels[i]}
+                </text>
+              ))}
+            </svg>
+          </div>
+        )
+      }
+
+      const FlowScreen = ({ personIdx }) => {
+        const [period, setPeriod] = useState('week')
+        const periods = ['day', 'week', 'month']
+        const person = PERSONS[personIdx]
+        const c = person.flowCallouts[period]
+
+        return (
+          <div className="screen-scroll animate-float-up" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: C.parchment, padding: '52px 20px 80px', overflowY: 'auto' }}>
+            <p style={{ margin: '0 0 2px', fontSize: 11, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 500 }}>The Flow</p>
+            <h2 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 300, color: C.charcoal, letterSpacing: '-0.4px' }}>Trend Analysis</h2>
+            <p style={{ margin: '0 0 18px', fontSize: 12, color: C.charcoal60, fontFamily: "'Playfair Display',serif", fontStyle: 'italic' }}>Your weekly health rhythm</p>
+
+            {/* Period toggle */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 18, background: '#F0EAE0', borderRadius: 50, padding: 4 }}>
+              {periods.map(p => (
+                <button
+                  key={p}
+                  onClick={() => setPeriod(p)}
+                  style={{
+                    flex: 1,
+                    padding: '7px 0',
+                    borderRadius: 50,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: period === p ? 600 : 400,
+                    fontFamily: "'DM Sans',sans-serif",
+                    background: period === p ? 'white' : 'transparent',
+                    color: period === p ? C.charcoal : C.charcoal60,
+                    boxShadow: period === p ? '0 1px 8px rgba(44,36,22,0.12)' : 'none',
+                    textTransform: 'capitalize',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  {p.charAt(0).toUpperCase() + p.slice(1)}
+                </button>
+              ))}
+            </div>
+
+            <VitalityChart period={period} pts={person.chartData[period]} />
+
+            {/* Legend chips */}
+            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+              {[
+                { l: 'Vitality', c: C.sage, bg: C.sageMuted },
+                { l: 'Hydration', c: C.ochre, bg: C.ochreMuted },
+                { l: 'pH Balance', c: C.terracotta, bg: C.terracottaMuted }
+              ].map(chip => (
+                <div key={chip.l} style={{ display: 'flex', alignItems: 'center', gap: 5, background: chip.bg, borderRadius: 50, padding: '4px 12px' }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: chip.c, flexShrink: 0 }} />
+                  <span style={{ fontSize: 10, color: C.charcoal60, fontWeight: 500 }}>{chip.l}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Insight callout */}
+            <div style={{ marginTop: 16, background: person.flowBg, borderRadius: 20, padding: '16px 18px', display: 'flex', alignItems: 'flex-start', gap: 14, boxShadow: '0 2px 12px rgba(44,36,22,0.07)' }}>
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none" style={{ flexShrink: 0, marginTop: 2 }}>
+                <path d="M14 4 C14 4 4 14 4 20 C4 24 8.7 27 14 27 C19.3 27 24 24 24 20 C24 14 14 4 14 4Z" fill={C.sage} opacity="0.3" />
+                <path d="M14 4 C14 4 4 14 4 20 C4 24 8.7 27 14 27" stroke={C.sage} strokeWidth="1.5" fill="none" strokeLinecap="round" />
+              </svg>
+              <div>
+                <p style={{ margin: '0 0 4px', fontSize: 13.5, fontWeight: 500, color: C.charcoal }}>{c.head}</p>
+                <p style={{ margin: 0, fontSize: 12, color: C.charcoal60, lineHeight: 1.6 }}>{c.body}</p>
+              </div>
+            </div>
+
+            {/* Trend summary row */}
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              {person.flowSummaries[period].map(stat => (
+                <div key={stat.l} style={{ flex: 1, background: 'white', borderRadius: 16, padding: '12px 10px', boxShadow: '0 1px 8px rgba(44,36,22,0.06)', textAlign: 'center' }}>
+                  <p style={{ margin: '0 0 4px', fontSize: 10, color: C.charcoal30, textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 500 }}>{stat.l}</p>
+                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: C.charcoal }}>{stat.v}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      }
+
+      /* ─────────────────────────────────────────────
+   DEVICE FRAME + APP ROOT
+───────────────────────────────────────────── */
+      const DeviceFrame = ({ children }) => (
+        <div style={{ minHeight: '100vh', background: 'linear-gradient(145deg,#D4C5A9,#C2B090)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px' }}>
+          <div
+            style={{
+              width: 390,
+              height: 844,
+              background: C.parchment,
+              borderRadius: 48,
+              position: 'relative',
+              overflow: 'hidden',
+              flexShrink: 0,
+              boxShadow: `0 60px 140px rgba(44,36,22,0.35), 0 20px 50px rgba(44,36,22,0.18),
+                 inset 0 0 0 1.5px rgba(44,36,22,0.14), inset 0 0 0 3.5px rgba(255,255,255,0.5)`
+            }}
+          >
+            <StatusBar />
+            {/* Dynamic Island */}
+            <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: 120, height: 34, background: '#151515', borderRadius: 20, zIndex: 95 }} />
+            {children}
+          </div>
+        </div>
+      )
+
+      const App = () => {
+        const [screen, setScreen] = useState(0)
+        const [screenKey, setScreenKey] = useState(0)
+        const [personIdx, setPersonIdx] = useState(0)
+        const switchScreen = s => {
+          setScreen(s)
+          setScreenKey(k => k + 1)
+        }
+        const cyclePersons = () => setPersonIdx(i => (i + 1) % PERSONS.length)
+
+        return (
+          <DeviceFrame>
+            <div key={screenKey} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+              {screen === 0 && <SanctuaryScreen setScreen={switchScreen} personIdx={personIdx} cyclePersons={cyclePersons} />}
+              {screen === 1 && <InsightScreen personIdx={personIdx} />}
+              {screen === 2 && <FlowScreen personIdx={personIdx} />}
+              {screen === 'detail' && <DetailScreen setScreen={switchScreen} />}
+            </div>
+            {screen !== 'detail' && <BottomTabBar active={screen} setActive={switchScreen} />}
+          </DeviceFrame>
+        )
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(<App />)
+    </script>
+  </body>
+</html>
